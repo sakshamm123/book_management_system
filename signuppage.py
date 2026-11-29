@@ -1,18 +1,22 @@
 from tkinter import *
 from PIL import ImageTk,Image
-import pymysql
 from tkinter import ttk,messagebox
 import os
 import subprocess
+import sys
+from database import connect_database
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def run_program():
-    subprocess.call(["python", "login_page.py"])
+    subprocess.call([sys.executable, os.path.join(BASE_DIR, "login_page.py")], cwd=BASE_DIR)
     root.destroy()
 
 root=Tk()
-root.title("Sign up")
+root.title("Create Account")
 root.maxsize(False,False)
-root.geometry("1980x1080")
+root.geometry("980x720")
+root.configure(bg="#0f172a")
 
 def register_data():
 
@@ -24,10 +28,10 @@ def register_data():
         messagebox.showerror("Error !", "Please Agree our Terms & Conditions", parent=root)
     else:
         try:
-            con = pymysql.connect(host="localhost", user="root", password="root", database="mydb")
+            con = connect_database()
             cur = con.cursor()
 
-            cur.execute("select * from employee where email=%s", email_entry.get())
+            cur.execute("select * from employee where email=%s", (email_entry.get(),))
             row = cur.fetchone()
             if row != None:
                 messagebox.showerror("Error !", "Already Exists Email ! Try with another one.", parent=root)
@@ -39,30 +43,15 @@ def register_data():
                 messagebox.showinfo("Success !", "Registration Completed !", parent=root)
                 clear_data()
 
-        except EXCEPTION as es:
+        except Exception as es:
             messagebox.showerror("Error", f"Error due to : {str(es)}", parent=root)
 
 
 
-#background image
-image=Image.open("lib1.jpg")
-
-# Resize the image using resize() method
-resize_image = image.resize((1980, 1080))
- 
-img = ImageTk.PhotoImage(resize_image)
-
-
- 
-# create label and add resize image
-label1 = Label(image=img)
-label1.image = img
-label1.pack()
-
-
 # ====== Login Frame =========================
-lgn_frame = Frame(root, bg='#040405', width=850, height=600)
-lgn_frame.place(x=320, y=100)
+lgn_frame = Frame(root, bg='#111827', width=850, height=600,
+                  highlightbackground="#334155", highlightthickness=1)
+lgn_frame.place(relx=0.5, rely=0.5, anchor="center")
 
 
 
@@ -80,9 +69,9 @@ sign_in_image_label.place(x=255, y=20)
         # ========================================================================
         # ============ Sign In label =============================================
         # ========================================================================
-sign_in_label = Label(lgn_frame, text="Sign Up", bg="#040405", fg="white",
-                                    font=("times new roman", 40, "bold"))
-sign_in_label.place(x=395, y=30)
+sign_in_label = Label(lgn_frame, text="Create Account", bg="#111827", fg="white",
+                                    font=("Segoe UI", 26, "bold"))
+sign_in_label.place(x=55, y=35)
 
         # ========================================================================
         # ============================first name====================================

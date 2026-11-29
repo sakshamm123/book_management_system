@@ -1,84 +1,78 @@
 from tkinter import *
+from tkinter import ttk
 from PIL import ImageTk,Image
 import pymysql
 from tkinter import messagebox
 import os
 import subprocess
+import sys
+from database import connect_database, initialize_database
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 bookTable="books"
 issueTable="issued_books"
 
 
-mypass="root"
-mydatabase="mydb"
-
-con = pymysql.connect(host="localhost", user="root", password=mypass, database=mydatabase)
+initialize_database()
+con = connect_database()
 cur = con.cursor()
 
 
 
 def Viewissuebooks():
-    subprocess.call(["python", "view_issued_books.py"])
+    subprocess.call([sys.executable, os.path.join(BASE_DIR, "view_issued_books.py")], cwd=BASE_DIR)
  
 
 def View():
     root = Tk()
-    root.title("Library")
-    root.minsize(width=400, height=400)
-    root.geometry("700x500")
-        #background image
-    image=Image.open("lib.jpg")
+    root.title("Book Catalog")
+    root.geometry("850x620")
+    root.configure(bg="#f4f1ea")
+    Label(root, text="THE LIBRARY", bg="#f4f1ea", fg="#a67c52",
+          font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=42, pady=(34, 6))
+    Label(root, text="Book catalog", bg="#f4f1ea", fg="#1d2939",
+          font=("Georgia", 28, "bold")).pack(anchor="w", padx=42)
 
-    # Resize the image using resize() method
-    resize_image = image.resize((700, 500))
- 
-    img = ImageTk.PhotoImage(resize_image)
+    table = Frame(root, bg="#fffdf8", highlightbackground="#ddd7cb", highlightthickness=1)
+    table.place(x=42, y=120, width=766, height=420)
+    style = ttk.Style(root)
+    style.configure("Catalog.Treeview", background="#fffdf8",
+                    fieldbackground="#fffdf8", foreground="#1d2939",
+                    rowheight=32, font=("Segoe UI", 9))
+    style.configure("Catalog.Treeview.Heading", background="#f7f5ef",
+                    foreground="#7b8493", font=("Segoe UI", 8, "bold"),
+                    relief="flat")
+    books_table = ttk.Treeview(
+        table, columns=("bid", "title", "author", "category", "status"),
+        show="headings", style="Catalog.Treeview",
+    )
+    for column, heading, width in (
+        ("bid", "BOOK ID", 75),
+        ("title", "TITLE", 170),
+        ("author", "AUTHOR", 145),
+        ("category", "CATEGORY", 145),
+        ("status", "STATUS", 100),
+    ):
+        books_table.heading(column, text=heading)
+        books_table.column(column, width=width, minwidth=60, anchor="w")
+    books_table.pack(fill="both", expand=True, padx=10, pady=10)
 
-     
-# create label and add resize image
-    label6 = Label(image=img)
-    label6.image = img
-    label6.pack()
-
-    headingFrame1 = Frame(root, bg="#FFBB00", bd=5)
-    headingFrame1.place(relx=0.25, rely=0.1, relwidth=0.5, relheight=0.13)
-    headingLabel = Label(headingFrame1, text="View Books", bg="black", fg="white", font=('Courier',15))
-    headingLabel.place(relx=0, rely=0, relwidth=1, relheight=1)
-
-    LabelFrame = Frame(root, bg="black")
-    LabelFrame.place(relx=0.1, rely=0.3, relwidth=0.8, relheight=0.5)
-
-    #add a text label to LabeFrame
-    textLabel = Label(LabelFrame, text="%10s %40s %30s %20s"%('BID','Title','Author','Status'),
-                    bg="black", fg="white")
-    textLabel.place(relx=0.07, rely=0.1)
-
-    #addLine
-    addline = Label(LabelFrame, text = "--------------------------------------------------------------------------------------------------------",bg="black", fg="white")
-    addline.place(relx=0.05, rely=0.2)
-    
-    y = 0.25
-    
-    #declare var to increase the height at y-axis to print details
-    #query to retrieve details from books table
-    getBooks = "select * from books order by bid asc ";
     try:
-        cur.execute(getBooks)
-        con.commit()
-        for i in cur:
-            Label(LabelFrame, text="%10s %40s %30s %20s"%(i[0],i[1],i[2],i[3]),
-                    bg="black", fg="white").place(relx=0.07, rely=y)
-            y += 0.1
-            
-    except:
-        messagebox.showinfo("Error","Failed to Fetch files from database")
+        cur.execute(
+            "SELECT bid, title, author, category, status FROM books ORDER BY bid"
+        )
+        for book in cur.fetchall():
+            books_table.insert("", "end", values=book)
+    except pymysql.MySQLError as error:
+        messagebox.showerror("Catalog unavailable", str(error), parent=root)
 
-    quitBtn = Button(root, text="QUIT", bg='#0048ff', fg="white", command=root.destroy)
-    quitBtn.place(relx=0.5, rely=0.9, relwidth=0.18, relheight=0.08)
-
-    #issue books 
-    quitBtn = Button(root, text="Issue Books ", bg='#0048ff', fg="white",command=Viewissuebooks)
-    quitBtn.place(relx=0.3, rely=0.9, relwidth=0.18, relheight=0.08)
+    Button(root, text="ISSUED BOOKS", bg="#ece7dc", fg="#17243b",
+           command=Viewissuebooks, relief="flat", cursor="hand2",
+           font=("Segoe UI", 9, "bold")).place(x=42, y=558, width=220, height=42)
+    Button(root, text="CLOSE", bg="#17243b", fg="white",
+           command=root.destroy, relief="flat", cursor="hand2",
+           font=("Segoe UI", 9, "bold")).place(x=588, y=558, width=220, height=42)
 
     root.mainloop()
 

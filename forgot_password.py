@@ -1,6 +1,5 @@
 from tkinter import Tk,Label,Frame,Entry,FLAT,Canvas,Button
 from PIL import ImageTk,Image
-import pymysql
 from tkinter import messagebox
 import os
 import subprocess
@@ -8,8 +7,8 @@ import math
 import random
 import smtplib
 
-mypass="enter you database password"
-mydatabase="enter your database name"
+from database import connect_database
+
 mail_id="enter your mail here"
 app_password="enter you app password"
 
@@ -22,7 +21,7 @@ def check_Pass():
         if password_entry.get() != rpassword_entry.get():
             messagebox.showerror("Error ! ","Password didn't match",parent=root)
         else:
-            con = pymysql.connect(host="localhost", user="root", password=mypass, database=mydatabase)
+            con = connect_database()
             cur = con.cursor()
             update="UPDATE employee SET password = '"+password+"' WHERE email = '"+e_mail+"'"
             cur.execute(update)
@@ -32,7 +31,7 @@ def check_Pass():
             messagebox.showinfo("success","Password Updated",parent=root)
             root.destroy()
                 
-    except EXCEPTION as es:
+    except Exception as es:
         messagebox.showerror("Error", f"Error due to : {str(es)}", parent=root)
    
 def pass_change():
@@ -131,7 +130,7 @@ for i in range(6):
     OTP+=digits[math.floor(random.random()*10)] # generate otp
 
 def otp_check():
-    con = pymysql.connect(host="localhost", user="root", password=mypass, database=mydatabase)
+    con = connect_database()
     cur = con.cursor()
 
     cur.execute("select * from employee where email=%s", email_entry.get()) #check whether email exist or not

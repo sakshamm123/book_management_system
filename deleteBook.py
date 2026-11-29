@@ -2,85 +2,72 @@ from tkinter import *
 from PIL import ImageTk,Image
 import pymysql
 from tkinter import messagebox
+from database import connect_database, initialize_database
 
 bookTable="books"
-issueTable="books_issued"
+issueTable="issued_books"
 
-mypass="enter your database password"
-mydatabase="enter your database name"
-
-con = pymysql.connect(host="localhost", user="root", password=mypass, database=mydatabase)
+initialize_database()
+con = connect_database()
 cur = con.cursor()
 
 
 def deleteBook():
-    
-    bid = bookInfo1.get()
-
-    deleteSql = "delete from "+bookTable+" where bid = '"+bid+"'"
-    issueSql = "delete from "+issueTable+" where bid = '"+bid+"'"
+    bid = bookInfo1.get().strip()
+    if not bid:
+        messagebox.showerror("Required field", "Enter a book ID.", parent=root)
+        return
     try:
-        cur.execute(deleteSql)
+        with con.cursor() as cursor:
+            cursor.execute("SELECT bid FROM books WHERE bid = %s FOR UPDATE", (bid,))
+            if cursor.fetchone() is None:
+                con.rollback()
+                messagebox.showerror("Book not found", "Check the book ID.", parent=root)
+                return
+            cursor.execute(
+                """
+                UPDATE circulation_history
+                SET removed_at = NOW()
+                WHERE bid = %s AND returned_at IS NULL AND removed_at IS NULL
+                """,
+                (bid,),
+            )
+            cursor.execute("DELETE FROM issued_books WHERE bid = %s", (bid,))
+            cursor.execute("DELETE FROM books WHERE bid = %s", (bid,))
         con.commit()
-        cur.execute(issueSql)
-        con.commit()
-        messagebox.showinfo("Success", "Book Deleted Successfully")
+    except pymysql.MySQLError as error:
+        con.rollback()
+        messagebox.showerror("Unable to delete book", str(error), parent=root)
+        return
 
-    except:
-        messagebox.showerror("Error", "Please check Book Id")
-
-    print(bid)
-
-    bookInfo1.delete(0, END)
+    messagebox.showinfo("Book deleted", "The book has been removed.", parent=root)
     root.destroy()
 
 def delete():
     global bookInfo1, bookInfo2, bookInfo3, bookInfo4, Canvas1, bookTable, cur, con, root
 
     root = Tk()
-    root.title("Library")
-    root.minsize(width=400, height=400)
-    root.geometry("600x500")
-            #background image
-    image=Image.open("lib.jpg")
-
-    # Resize the image using resize() method
-    resize_image = image.resize((700, 600))
- 
-    img = ImageTk.PhotoImage(resize_image)
-
-     
-# create label and add resize image
-    label6 = Label(image=img)
-    label6.image = img
-    label6.pack()
-
-
-
-    headingFrame1 = Frame(root, bg="#FFBB00", bd=5)
-    headingFrame1.place(relx=0.25, rely=0.1, relwidth=0.5, relheight=0.13)
-
-    #add a leabel to heading Frame
-    headingLabel = Label(headingFrame1, text="Delete Book", bg="black", fg="white", font=('Courier',15))
-    headingLabel.place(relx=0, rely=0, relwidth=1, relheight=1)
-
-    #add a label frame to canvas to give a lebl insite it to delete book
-    LabelFrame = Frame(root, bg="black")
-    LabelFrame.place(relx=0.1, rely=0.3, relwidth=0.8, relheight=0.5)
-
-    #take a book ID to delete
-    lb2 = Label(LabelFrame, text="Book Id: ", bg="black", fg="white")
-    lb2.place(relx=0.05, rely=0.5)
-
-    bookInfo1 = Entry(LabelFrame)
-    bookInfo1.place(relx=0.3, rely=0.5, relwidth=0.62)
-
-    #submit button    
-    submitBtn = Button(root, text="Submit", bg="lightblue", fg="black", command=deleteBook)
-    submitBtn.place(relx=0.28, rely=0.9, relwidth=0.18, relheight=0.08)
-
-    quitBtn = Button(root, text="Quit", bg="lightblue", fg="black", command=root.destroy)
-    quitBtn.place(relx=0.53, rely=0.9, relwidth=0.18, relheight=0.08)
+    root.title("Delete Book")
+    root.geometry("620x500")
+    root.configure(bg="#f4f1ea")
+    Label(root, text="THE LIBRARY", bg="#f4f1ea", fg="#a67c52",
+          font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=50, pady=(38, 8))
+    Label(root, text="Remove a record", bg="#f4f1ea", fg="#1d2939",
+          font=("Georgia", 28, "bold")).pack(anchor="w", padx=50)
+    panel = Frame(root, bg="#fffdf8", highlightbackground="#ddd7cb", highlightthickness=1)
+    panel.place(x=50, y=145, width=520, height=270)
+    Label(panel, text="BOOK ID", bg="#fffdf8", fg="#7b8493",
+          font=("Segoe UI", 8, "bold")).place(x=35, y=35)
+    bookInfo1 = Entry(panel, bg="#f7f5ef", fg="#1d2939", relief="flat",
+                      font=("Segoe UI", 12))
+    bookInfo1.place(x=35, y=65, width=450, height=42)
+    Label(panel, text="This removes the catalog record and any matching loan.",
+          bg="#fffdf8", fg="#7b8493", font=("Segoe UI", 9)).place(x=35, y=125)
+    Button(panel, text="DELETE BOOK", bg="#17243b", fg="white", command=deleteBook,
+           relief="flat", cursor="hand2", font=("Segoe UI", 9, "bold"),
+           activebackground="#263650").place(x=35, y=190, width=215, height=44)
+    Button(panel, text="CANCEL", bg="#ece7dc", fg="#17243b", command=root.destroy,
+           relief="flat", cursor="hand2", font=("Segoe UI", 9, "bold")).place(x=270, y=190, width=215, height=44)
 
     root.mainloop()
 

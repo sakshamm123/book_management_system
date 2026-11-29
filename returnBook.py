@@ -1,127 +1,99 @@
-from tkinter import *
-from PIL import ImageTk,Image
+from tkinter import Button, Entry, Frame, Label, Tk, messagebox
+
 import pymysql
-from tkinter import messagebox
 
-allBid = []
+from database import connect_database, initialize_database
 
 
-def Return():
-    global submitBtn, quitBtn, LabelFrame, lb1, Canvas1, bookInfo1, root, status
+initialize_database()
+connection = connect_database()
+root = Tk()
+root.title("Return Book")
+root.geometry("620x500")
+root.configure(bg="#f4f1ea")
 
-    bid = bookInfo1.get()
-    extractBid = "select bid from "+issueTable
+Label(root, text="THE LIBRARY", bg="#f4f1ea", fg="#a67c52",
+      font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=50, pady=(38, 8))
+Label(root, text="Return a book", bg="#f4f1ea", fg="#1d2939",
+      font=("Georgia", 28, "bold")).pack(anchor="w", padx=50)
+
+panel = Frame(root, bg="#fffdf8", highlightbackground="#ddd7cb",
+              highlightthickness=1)
+panel.place(x=50, y=145, width=520, height=270)
+Label(panel, text="BOOK ID", bg="#fffdf8", fg="#7b8493",
+      font=("Segoe UI", 8, "bold")).place(x=35, y=35)
+book_id_entry = Entry(panel, bg="#f7f5ef", fg="#1d2939", relief="flat",
+                      font=("Segoe UI", 12))
+book_id_entry.place(x=35, y=65, width=450, height=42)
+
+
+def return_book():
+    book_id = book_id_entry.get().strip()
+    if not book_id:
+        messagebox.showerror("Required field", "Enter a book ID.", parent=root)
+        return
 
     try:
-        cur.execute(extractBid)
-        con.commit()
-        for i in cur:
-            allBid.append(i[0])
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT issueto, email FROM issued_books WHERE bid = %s FOR UPDATE",
+                (book_id,),
+            )
+            loan = cursor.fetchone()
+            if loan is None:
+                connection.rollback()
+                messagebox.showerror("Loan not found",
+                                     "There is no active loan for this book ID.",
+                                     parent=root)
+                return
 
-        if bid in allBid:
-            checkAvail = "select status from "+bookTable+" where bid = '"+bid+"'"
-            cur.execute(checkAvail)
-            con.commit()
-            for i in cur:
-                check = i[0]
-                print(check)
-            if check == 'issued':
-                status = True
-            else:
-                status = False
-        
-        else:
-            messagebox.showinfo("Error", "Book Id is not Present")
+            cursor.execute(
+                """
+                UPDATE circulation_history
+                SET returned_at = NOW()
+                WHERE bid = %s AND returned_at IS NULL
+                ORDER BY history_id DESC
+                LIMIT 1
+                """,
+                (book_id,),
+            )
+            if cursor.rowcount == 0:
+                cursor.execute(
+                    """
+                    SELECT title FROM books WHERE bid = %s
+                    """,
+                    (book_id,),
+                )
+                book = cursor.fetchone()
+                cursor.execute(
+                    """
+                    INSERT INTO circulation_history
+                        (bid, title, member_name, email, returned_at)
+                    VALUES (%s, %s, %s, %s, NOW())
+                    """,
+                    (book_id, book[0] if book else None, loan[0], loan[1]),
+                )
+            cursor.execute("DELETE FROM issued_books WHERE bid = %s", (book_id,))
+            cursor.execute(
+                "UPDATE books SET status = 'available' WHERE bid = %s",
+                (book_id,),
+            )
+        connection.commit()
+    except pymysql.MySQLError as error:
+        connection.rollback()
+        messagebox.showerror("Return failed", str(error), parent=root)
+        return
 
-    except:
-        messagebox.showinfo("Error", "Can't Fetch the book Id")
-
-    #remove that book from issueTable
-    issueSql = "delete from "+issueTable+" where bid = '"+bid+"'"
-    show = "select * from "+issueTable
-    
-    print(bid in allBid)
-    print(status)
-    updateStatus = "update "+bookTable+" set status = 'available' where bid='"+bid+"'"
-    try:
-        if bid in allBid and status == True:
-            cur.execute(issueSql)
-            con.commit()
-            cur.execute(updateStatus)
-            con.commit()
-            messagebox.showinfo('Success', "Book returned successfully")
-
-        else:
-            allBid.clear()
-            messagebox.showerror('Message', "Please check the book id")
-            root.destroy()
-            return
-
-    except:
-        messagebox.showerror("Search Error", "the value you entered is wrong, try again!")
-
-    allBid.clear()
+    messagebox.showinfo("Book returned", "The book is available again.", parent=root)
     root.destroy()
 
-def returnBook():
-    global root, con, cur, labelFrame, submitBtn, quitBtn, Canvas1, bookInfo1, lb1
 
-    root = Tk()
-    root.title("Library")
-    root.minsize(width=400, height=400)
-    root.geometry("600x500")
-        #background image
-    image=Image.open("lib.jpg")
+Button(panel, text="CONFIRM RETURN", command=return_book, bg="#17243b",
+       fg="white", relief="flat", cursor="hand2",
+       font=("Segoe UI", 9, "bold")).place(x=35, y=190, width=215, height=44)
+Button(panel, text="CANCEL", command=root.destroy, bg="#ece7dc",
+       fg="#17243b", relief="flat", cursor="hand2",
+       font=("Segoe UI", 9, "bold")).place(x=270, y=190, width=215, height=44)
 
-    # Resize the image using resize() method
-    resize_image = image.resize((700, 600))
- 
-    img = ImageTk.PhotoImage(resize_image)
-
-     
-# create label and add resize image
-    label6 = Label(image=img)
-    label6.image = img
-    label6.pack()
-
-
-#    Canvas1 = Canvas(root)
-#    Canvas1.config(bg="pink")
-#    Canvas1.pack(expand=True, fill=BOTH)
-
-    headingFrame1 = Frame(root, bg="#FFBB00", bd=5)
-    headingFrame1.place(relx=0.25, rely=0.1, relwidth=0.5, relheight=0.13)
-
-    headingLabel = Label(headingFrame1, text="Return Book", bg="black", fg="white", font=('Courier', 15))
-    headingLabel.place(relx=0, rely=0, relwidth=1, relheight=1)
-
-    labelFrame = Frame(root, bg="black")
-    labelFrame.place(relx=0.1, rely=0.3, relwidth=0.8, relheight=0.5)
-
-    #book id
-    lb1 = Label(labelFrame, text="Book Id", bg="black", fg="white")
-    lb1.place(relx=0.05, rely=0.5)
-
-    bookInfo1 = Entry(labelFrame)
-    bookInfo1.place(relx=0.3, rely=0.5, relwidth=0.62)
-
-    #submit Button
-    submitBtn = Button(root, text="Submit", bg="lightblue", fg="black", command=Return)
-    submitBtn.place(relx=0.28, rely=0.9, relwidth=0.18, relheight=0.08)
-
-    #quit Button
-    quitBtn = Button(root, text="Quit", bg="lightblue", fg="black", command=root.destroy)
-    quitBtn.place(relx=0.53, rely=0.9, relwidth=0.18, relheight=0.08)
-
-    root.mainloop()
-
-bookTable = "books"
-issueTable="books_issued"
-
-mypass="root"
-mydatabase="mydb"
-
-con = pymysql.connect(host="localhost", user="root", password=mypass, database=mydatabase)
-cur = con.cursor()
-returnBook()
-#End
+root.mainloop()
+connection.close()

@@ -1,75 +1,93 @@
-from tkinter import *
-from PIL import ImageTk,Image
+from datetime import date
+from tkinter import Button, Frame, Label, Tk, messagebox
+from tkinter import ttk
+
 import pymysql
-from tkinter import messagebox
+
+from database import connect_database, initialize_database
 
 
-bookTable="books"
-issueTable="issued_books"
+initialize_database()
+connection = connect_database()
+root = Tk()
+root.title("Issued Books")
+root.geometry("900x620")
+root.minsize(720, 520)
+root.configure(bg="#f4f1ea")
+
+Label(root, text="THE LIBRARY", bg="#f4f1ea", fg="#a67c52",
+      font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=42, pady=(34, 6))
+Label(root, text="Active circulation", bg="#f4f1ea", fg="#1d2939",
+      font=("Georgia", 28, "bold")).pack(anchor="w", padx=42)
+
+table_frame = Frame(root, bg="#fffdf8", highlightbackground="#ddd7cb",
+                    highlightthickness=1)
+table_frame.pack(fill="both", expand=True, padx=42, pady=20)
+
+style = ttk.Style(root)
+style.configure("Loans.Treeview", background="#fffdf8",
+                fieldbackground="#fffdf8", foreground="#1d2939",
+                rowheight=32, font=("Segoe UI", 9))
+style.configure("Loans.Treeview.Heading", background="#f7f5ef",
+                foreground="#7b8493", font=("Segoe UI", 8, "bold"),
+                relief="flat")
+loans_table = ttk.Treeview(
+    table_frame, columns=("bid", "member", "email", "due", "status"),
+    show="headings", style="Loans.Treeview",
+)
+for column, heading, width in (
+    ("bid", "BOOK ID", 90),
+    ("member", "READER", 180),
+    ("email", "EMAIL", 270),
+    ("due", "DUE DATE", 140),
+    ("status", "STATUS", 120),
+):
+    loans_table.heading(column, text=heading)
+    loans_table.column(column, width=width, minwidth=70, anchor="w")
+loans_table.pack(fill="both", expand=True, padx=12, pady=12)
 
 
-mypass="root"
-mydatabase="mydb"
-
-con = pymysql.connect(host="localhost", user="root", password=mypass, database=mydatabase)
-cur = con.cursor()
-
-
-def View():
-    root = Tk()
-    root.title("Library")
-    root.minsize(width=400, height=400)
-    root.geometry("700x500")
-        #background image
-    image=Image.open("lib.jpg")
-
-    # Resize the image using resize() method
-    resize_image = image.resize((700, 500))
- 
-    img = ImageTk.PhotoImage(resize_image)
-
-     
-# create label and add resize image
-    label6 = Label(image=img)
-    label6.image = img
-    label6.pack()
-
-    headingFrame1 = Frame(root, bg="#FFBB00", bd=5)
-    headingFrame1.place(relx=0.25, rely=0.1, relwidth=0.5, relheight=0.13)
-    headingLabel = Label(headingFrame1, text="View Books", bg="black", fg="white", font=('Courier',15))
-    headingLabel.place(relx=0, rely=0, relwidth=1, relheight=1)
-
-    LabelFrame = Frame(root, bg="black")
-    LabelFrame.place(relx=0.1, rely=0.3, relwidth=0.8, relheight=0.5)
-
-    #add a text label to LabeFrame
-    textLabel = Label(LabelFrame, text="%10s %25s %30s %40s"%('Book-ID','Issued to ','E-Mail','Contact no.'),
-                    bg="black", fg="white")
-    textLabel.place(relx=0.07, rely=0.1)
-
-    #addLine
-    addline = Label(LabelFrame, text = "--------------------------------------------------------------------------------------------------------",bg="black", fg="white")
-    addline.place(relx=0.05, rely=0.2)
-    
-    y = 0.25
-    
-    #declare var to increase the height at y-axis to print details
-    #query to retrieve details from books table
-    getBooks = "select * from issued_books order by bid asc ";
+def load_loans():
     try:
-        cur.execute(getBooks)
-        con.commit()
-        for i in cur:
-            Label(LabelFrame, text="%10s %22s %35s %18s"%(i[0],i[1],i[2],i[3]),
-                    bg="black", fg="white").place(relx=0.07, rely=y)
-            y += 0.1
-            
-    except:
-        messagebox.showinfo("Error","Failed to Fetch files from database")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT bid, issueto, email, due_at
+                FROM issued_books
+                ORDER BY due_at IS NULL, due_at, bid
+                """
+            )
+            loans = cursor.fetchall()
+    except pymysql.MySQLError as error:
+        messagebox.showerror("Circulation unavailable", str(error), parent=root)
+        return
 
-    quitBtn = Button(root, text="QUIT", bg='lightblue', fg="black", command=root.destroy)
-    quitBtn.place(relx=0.4, rely=0.9, relwidth=0.18, relheight=0.08)
+    for item in loans_table.get_children():
+        loans_table.delete(item)
+    for bid, member, email, due_at in loans:
+        status = (
+            "No due date" if due_at is None
+            else "Overdue" if due_at < date.today()
+            else "Borrowed"
+        )
+        loans_table.insert(
+            "", "end",
+            values=(
+                bid,
+                member or "—",
+                email or "—",
+                due_at.strftime("%b %d, %Y") if due_at else "—",
+                status,
+            ),
+            tags=(status.lower().replace(" ", "_"),),
+        )
+    loans_table.tag_configure("overdue", foreground="#a45d52")
 
-    root.mainloop()
 
-View()
+load_loans()
+Button(root, text="CLOSE", command=root.destroy, bg="#17243b", fg="white",
+       relief="flat", cursor="hand2", font=("Segoe UI", 9, "bold")).pack(
+           anchor="e", padx=42, pady=(0, 24)
+       )
+root.mainloop()
+connection.close()
