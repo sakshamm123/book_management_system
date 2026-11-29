@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",()=>{if(window.lucide)lucide.createIcons()});function openModal(id){document.getElementById(id)?.classList.add("show")}function closeModal(id){document.getElementById(id)?.classList.remove("show")}document.querySelectorAll(".modal-backdrop").forEach(el=>el.addEventListener("click",e=>{if(e.target===el)el.classList.remove("show")}));

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Northstar Library{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/northstar.css') }}">
+<script src="https://unpkg.com/lucide@0.468.0"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body><div class="shell">
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-icon"><i data-lucide="library-big"></i></span><span><b>northstar</b><small>LIBRARY SYSTEM</small></span></a>
+<div class="nav-caption">WORKSPACE</div><nav>
+<a class="nav-link {% if request.endpoint=='dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}"><i data-lucide="layout-dashboard"></i>Overview</a>
+<a class="nav-link {% if request.endpoint=='books' %}active{% endif %}" href="{{ url_for('books') }}"><i data-lucide="book-open"></i>Book collection</a>
+<a class="nav-link {% if request.endpoint=='members' %}active{% endif %}" href="{{ url_for('members') }}"><i data-lucide="users"></i>Members</a>
+<a class="nav-link {% if request.endpoint=='circulation' %}active{% endif %}" href="{{ url_for('circulation') }}"><i data-lucide="arrow-left-right"></i>Circulation</a>
+</nav>
+<div class="sidebar-bottom"><div class="insight-card"><i data-lucide="sparkles"></i><b>Library insights</b><p>Keep your collection organized and your readers inspired.</p></div><div class="profile"><span class="avatar">{{ (session.get('display_name','AD')[:2])|upper }}</span><span><b>{{ session.get('display_name','Administrator') }}</b><small>Library administrator</small></span><a class="logout" href="{{ url_for('logout') }}" title="Sign out"><i data-lucide="log-out"></i></a></div></div>
+</aside>
+<main class="main"><header class="topbar"><button class="mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')"><i data-lucide="menu"></i></button><div class="crumb">Workspace <span>/</span> <b>{% block crumb %}Overview{% endblock %}</b></div><div class="top-right"><span class="date-chip"><i data-lucide="calendar-days"></i>{{ today.strftime('%b %d, %Y') }}</span><span class="top-avatar">{{ session.get('display_name','AD')[:1]|upper }}</span></div></header>
+<section class="content">{% with messages=get_flashed_messages(with_categories=true) %}{% for kind,msg in messages %}<div class="flash {{ kind }}">{{ msg }}<button onclick="this.parentElement.remove()">×</button></div>{% endfor %}{% endwith %}{% block content %}{% endblock %}</section>
+<footer class="footer"><span>© 2026 Northstar Library</span><span>Thoughtfully organized reading.</span></footer></main></div>
+<script src="{{ url_for('static',filename='js/northstar.js') }}"></script>{% block scripts %}{% endblock %}
+</body></html>
