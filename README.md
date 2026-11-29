@@ -42,7 +42,7 @@ Alternatively, create an untracked `database.local.ini` beside `database.py`:
 host = localhost
 user = root
 password = your-local-password
- database = mydb
+database = mydb
 ```
 
 Run the browser version:
