@@ -1,46 +1,80 @@
-# book_management_system
+# Book Management System
 
+A MySQL-backed library management application with the original Tkinter desktop tools and a new premium navy, white and blue web interface. The web interface can also be opened in a native desktop window using PyWebView.
 
-# requirements
+## Existing desktop application
 
-pillow
+The original Tkinter application remains available:
 
-pip install pillow
+```bash
+python login_page.py
+```
 
-pymsql
+## New web application
 
-pip install pymysql
+### Requirements
 
-# command to create database
+- Python 3.10+
+- MySQL server with the existing `mydb` schema and tables
+- Dependencies from `requirements.txt`
 
-create database mydb;
+Install dependencies:
 
-# create employee table
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-create table employee( firstname VARCHAR(50) NOT NULL, lastname VARCHAR(50) NOT NULL, username VARCHAR(100) NOT NULL, contact integer(50) NOT NULL,email  VARCHAR(100) NOT NULL,age integer(30)NOT NULL,gender char(50), password VARCHAR(50) NOT NULL, PRIMARY KEY ( username ) );
+Configure database access using environment variables:
 
+- `BOOK_DB_HOST` (default: `localhost`)
+- `BOOK_DB_USER` (default: `root`)
+- `BOOK_DB_PASSWORD` (required)
+- `BOOK_DB_NAME` (default: `mydb`)
+- `FLASK_SECRET_KEY` (set a long random value before deployment)
 
-# create books table
+Alternatively, create an untracked `database.local.ini` beside `database.py`:
 
-create table books(bid varchar(20) primary key, title varchar(30), author varchar(30), status varchar(30)); 
+```ini
+[mysql]
+host = localhost
+user = root
+password = your-local-password
+ database = mydb
+```
 
-# create isssued_books table 
+Run the browser version:
 
-create table issued_books(bid varchar(20) primary key, issueto varchar(30), email varchar(255), contact_no integer(255));
+```bash
+python web_app.py
+```
 
-# dashboard features
+Open http://127.0.0.1:5000. Sign in with the administrator username and password already stored in the `employee` table.
 
-Database connection settings are read from environment variables
-(`BOOK_DB_HOST`, `BOOK_DB_USER`, `BOOK_DB_PASSWORD`, and `BOOK_DB_NAME`) or
-from a local `database.local.ini` file. Keep local credentials out of Git.
-The dashboard initializes the required database tables and columns at startup.
+Run the new web interface in a native desktop window:
 
-The desktop dashboard initializes the additional library tables and columns on
-startup without removing existing records. It tracks book categories, library
-members, active loans, loan history, issue dates, and due dates. New loans are
-due 14 days after issue.
+```bash
+python web_desktop.py
+```
 
-Use the Members item to register readers. Issuing a book also adds or updates
-the reader by email. The dashboard shows recent circulation, books by category,
-and overdue active loans. Existing loans without a recorded due date are shown
-without a due date and are not counted as overdue.
+PyWebView may require the Microsoft Edge WebView2 runtime on Windows or WebKitGTK on Linux.
+
+## Web interface features
+
+- Existing employee account sign-in
+- Dashboard with live book, member, active-loan and overdue counts
+- Book catalog search, add and delete (active loans are protected)
+- Member registration and directory
+- Issue and return books using the existing MySQL tables
+- Fourteen-day loan period and overdue indicators
+- Responsive layout for desktop and mobile screens
+
+## Database compatibility
+
+The web application uses the same `database.py` connection and initialization routines as the existing Tkinter application. It relies on the existing `employee`, `books` and `issued_books` tables. Startup initialization adds the category, member, issue-date, due-date and circulation-history structures without intentionally replacing existing records.
+
+## Security before public deployment
+
+This is a local-use starter, not yet production-hardened. The legacy desktop login currently stores/checks passwords using the existing plaintext database format. Before exposing this application to the internet, migrate passwords to strong salted hashes, add CSRF protection and rate limiting, set `FLASK_SECRET_KEY` to a secure environment secret, enable HTTPS and secure cookie settings, restrict database privileges, and review all account-management flows. Do not commit database credentials.
